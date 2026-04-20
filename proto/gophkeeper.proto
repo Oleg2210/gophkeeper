@@ -1,0 +1,54 @@
+// proto/gophkeeper.proto
+syntax = "proto3";
+
+package gophkeeper;
+option go_package = "./proto;proto";
+
+// --- Сообщения (структуры данных) ---
+
+message RegisterRequest {
+  string login    = 1;
+  string password = 2;
+}
+
+message RegisterResponse {
+  string token = 1;
+}
+
+message AddSecretRequest {
+  string token   = 1;  // JWT для авторизации
+  string name    = 2;  // название записи
+  string type    = 3;  // "password", "card", "text", "binary"
+  bytes  payload = 4;  // зашифрованные данные
+  string meta    = 5;  // произвольная метаинформация
+}
+
+message AddSecretResponse {
+  string id = 1;
+}
+
+message GetSecretsRequest {
+  string token = 1;
+}
+
+message GetSecretsResponse {
+  repeated Secret secrets = 1;  // repeated = массив
+}
+
+message Secret {
+  string id         = 1;
+  string name       = 2;
+  string type       = 3;
+  bytes  payload    = 4;
+  string meta       = 5;
+  int64  updated_at = 6;
+}
+
+// --- Сервис (методы) ---
+
+service GophKeeper {
+  rpc Register   (RegisterRequest)   returns (RegisterResponse);
+  rpc Login      (RegisterRequest)   returns (RegisterResponse);
+  rpc AddSecret  (AddSecretRequest)  returns (AddSecretResponse);
+  rpc GetSecrets (GetSecretsRequest) returns (GetSecretsResponse);
+}
