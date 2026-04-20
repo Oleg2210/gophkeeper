@@ -25,11 +25,12 @@ func NewJWTService(secret string, ttl time.Duration) *JWTService {
 }
 
 func (s *JWTService) Generate(userID string) (string, error) {
+	now := time.Now()
 	claims := Claims{
 		UserID: userID,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(s.ttl)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			ExpiresAt: jwt.NewNumericDate(now.Add(s.ttl)),
+			IssuedAt:  jwt.NewNumericDate(now),
 		},
 	}
 
@@ -51,6 +52,10 @@ func (s *JWTService) Validate(tokenStr string) (string, error) {
 	claims, ok := token.Claims.(*Claims)
 	if !ok || !token.Valid {
 		return "", errors.New("invalid token claims")
+	}
+
+	if claims.UserID == "" {
+		return "", errors.New("empty user id in token claims")
 	}
 
 	return claims.UserID, nil

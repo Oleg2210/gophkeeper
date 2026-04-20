@@ -4,6 +4,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -47,14 +48,17 @@ func New(storage Storage) *Service {
 }
 
 func (s *Service) Register(ctx context.Context, login, password string) (*models.User, error) {
-	existing, _ := s.storage.GetUserByLogin(ctx, login)
+	existing, err := s.storage.GetUserByLogin(ctx, login)
+	if err != nil && !errors.Is(err, ErrUserNotFound) {
+		return nil, fmt.Errorf("проверка пользователя: %w", err)
+	}
 	if existing != nil {
 		return nil, ErrUserAlreadyExists
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("хэширование пароля: %w", err)
 	}
 
 	user := &models.User{
@@ -65,7 +69,7 @@ func (s *Service) Register(ctx context.Context, login, password string) (*models
 	}
 
 	if err := s.storage.CreateUser(ctx, user); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("создание пользователя: %w", err)
 	}
 
 	return user, nil
@@ -85,10 +89,11 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*mo
 }
 
 func (s *Service) AddSecret(ctx context.Context, userID string, secret *models.Secret) (*models.Secret, error) {
+	now := time.Now()
 	secret.ID = uuid.New().String()
 	secret.UserID = userID
-	secret.CreatedAt = time.Now()
-	secret.UpdatedAt = time.Now()
+	secret.CreatedAt = now
+	secret.UpdatedAt = now
 
 	if err := s.storage.SaveSecret(ctx, secret); err != nil {
 		return nil, err

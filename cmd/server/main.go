@@ -22,7 +22,12 @@ func main() {
 	if err != nil {
 		log.Fatal("failed to connect to db:", err)
 	}
-	defer stor.Close()
+	defer func() {
+		err := stor.Close()
+		if err != nil {
+			log.Fatal("storage close error: %w", err)
+		}
+	}()
 
 	jwtSvc := handlers.NewJWTService(cfg.JWTSecret, cfg.JWTTTL)
 	svc := service.New(stor)

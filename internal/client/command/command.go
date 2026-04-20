@@ -18,6 +18,8 @@ var (
 	BuildDate    = "N/A"
 )
 
+const maxPayloadSize = 10 * 1024 * 1024 // 10 MB
+
 // Execute собирает дерево команд и запускает CLI.
 func Execute(buildVersion, buildDate string) {
 	BuildVersion = buildVersion
@@ -46,9 +48,7 @@ func rootCmd() *cobra.Command {
 		if c != nil {
 			return c, nil
 		}
-		var err error
-		c, err = client.New(serverAddr)
-		return c, err
+		return client.New(serverAddr)
 	}
 
 	root.AddCommand(
@@ -158,6 +158,14 @@ func secretAddCmd(newClient func() (*client.Client, error)) *cobra.Command {
 
 			var payload []byte
 			if payloadFile != "" {
+				info, err := os.Stat(payloadFile)
+				if err != nil {
+					return fmt.Errorf("проверка файла: %w", err)
+				}
+				if info.Size() > maxPayloadSize {
+					return fmt.Errorf("файл слишком большой: %d байт (максимум %d)", info.Size(), maxPayloadSize)
+				}
+
 				payload, err = os.ReadFile(payloadFile)
 				if err != nil {
 					return fmt.Errorf("чтение файла: %w", err)
