@@ -15,10 +15,13 @@ import (
 	"github.com/Oleg2210/gophkeeper/internal/server/service"
 )
 
+// DBStorage — реализация хранилища на основе PostgreSQL.
 type DBStorage struct {
 	db *sql.DB
 }
 
+// NewDBStorage открывает соединение с базой данных по DSN,
+// проверяет доступность и применяет миграции.
 func NewDBStorage(dsn string) (*DBStorage, error) {
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {
@@ -36,6 +39,8 @@ func NewDBStorage(dsn string) (*DBStorage, error) {
 	return &DBStorage{db: db}, nil
 }
 
+// runMigrations применяет SQL-миграции из директории migrations/.
+// Если изменений нет — не возвращает ошибку.
 func runMigrations(dsn string) error {
 	m, err := migrate.New("file://migrations", dsn)
 	if err != nil {
@@ -49,10 +54,13 @@ func runMigrations(dsn string) error {
 	return nil
 }
 
+// Close закрывает соединение с базой данных.
 func (s *DBStorage) Close() error {
 	return s.db.Close()
 }
 
+// CreateUser сохраняет нового пользователя в БД.
+// Возвращает service.ErrUserAlreadyExists при нарушении уникальности логина.
 func (s *DBStorage) CreateUser(ctx context.Context, user *models.User) error {
 	query := `
         INSERT INTO users (id, login, password_hash, created_at)
@@ -69,6 +77,8 @@ func (s *DBStorage) CreateUser(ctx context.Context, user *models.User) error {
 	return err
 }
 
+// GetUserByLogin возвращает пользователя по логину.
+// Возвращает service.ErrUserNotFound, если пользователь не найден.
 func (s *DBStorage) GetUserByLogin(ctx context.Context, login string) (*models.User, error) {
 	query := `
         SELECT id, login, password_hash, created_at
@@ -86,6 +96,8 @@ func (s *DBStorage) GetUserByLogin(ctx context.Context, login string) (*models.U
 	return user, err
 }
 
+// GetUserByID возвращает пользователя по уникальному идентификатору.
+// Возвращает service.ErrUserNotFound, если пользователь не найден.
 func (s *DBStorage) GetUserByID(ctx context.Context, id string) (*models.User, error) {
 	query := `
         SELECT id, login, password_hash, created_at
@@ -103,6 +115,7 @@ func (s *DBStorage) GetUserByID(ctx context.Context, id string) (*models.User, e
 	return user, err
 }
 
+// SaveSecret сохраняет новый секрет в БД.
 func (s *DBStorage) SaveSecret(ctx context.Context, secret *models.Secret) error {
 	query := `
         INSERT INTO secrets (id, user_id, name, type, payload, meta, created_at, updated_at)
@@ -116,6 +129,7 @@ func (s *DBStorage) SaveSecret(ctx context.Context, secret *models.Secret) error
 	return err
 }
 
+// GetSecretsByUserID возвращает все секреты пользователя, отсортированные по дате обновления.
 func (s *DBStorage) GetSecretsByUserID(ctx context.Context, userID string) ([]*models.Secret, error) {
 	query := `
         SELECT id, user_id, name, type, payload, meta, created_at, updated_at
@@ -147,6 +161,8 @@ func (s *DBStorage) GetSecretsByUserID(ctx context.Context, userID string) ([]*m
 	return secrets, rows.Err()
 }
 
+// GetSecretByID возвращает секрет по его ID с проверкой принадлежности пользователю.
+// Возвращает service.ErrSecretNotFound, если секрет не найден или принадлежит другому пользователю.
 func (s *DBStorage) GetSecretByID(ctx context.Context, id, userID string) (*models.Secret, error) {
 	query := `
         SELECT id, user_id, name, type, payload, meta, created_at, updated_at
@@ -168,6 +184,8 @@ func (s *DBStorage) GetSecretByID(ctx context.Context, id, userID string) (*mode
 	return sec, err
 }
 
+// UpdateSecret обновляет поля существующего секрета.
+// Возвращает service.ErrSecretNotFound, если секрет не найден или принадлежит другому пользователю.
 func (s *DBStorage) UpdateSecret(ctx context.Context, secret *models.Secret) error {
 	query := `
         UPDATE secrets
@@ -194,6 +212,8 @@ func (s *DBStorage) UpdateSecret(ctx context.Context, secret *models.Secret) err
 	return nil
 }
 
+// DeleteSecret удаляет секрет по ID с проверкой принадлежности пользователю.
+// Возвращает service.ErrSecretNotFound, если секрет не найден или принадлежит другому пользователю.
 func (s *DBStorage) DeleteSecret(ctx context.Context, id, userID string) error {
 	query := `DELETE FROM secrets WHERE id = $1 AND user_id = $2`
 
@@ -213,6 +233,7 @@ func (s *DBStorage) DeleteSecret(ctx context.Context, id, userID string) error {
 	return nil
 }
 
+// isUniqueViolation проверяет, является ли ошибка нарушением уникального ограничения PostgreSQL (код 23505).
 func isUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"

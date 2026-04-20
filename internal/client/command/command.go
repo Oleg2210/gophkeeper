@@ -20,7 +20,8 @@ var (
 
 const maxPayloadSize = 10 * 1024 * 1024 // 10 MB
 
-// Execute собирает дерево команд и запускает CLI.
+// Execute собирает дерево CLI-команд и запускает приложение.
+// Также инициализирует информацию о версии и дате сборки.
 func Execute(buildVersion, buildDate string) {
 	BuildVersion = buildVersion
 	BuildDate = buildDate
@@ -31,6 +32,9 @@ func Execute(buildVersion, buildDate string) {
 	}
 }
 
+// rootCmd формирует корневую CLI-команду приложения,
+// настраивает общие флаги (например, адрес сервера),
+// и регистрирует все подкоманды.
 func rootCmd() *cobra.Command {
 	var serverAddr string
 
@@ -41,7 +45,6 @@ func rootCmd() *cobra.Command {
 
 	root.PersistentFlags().StringVar(&serverAddr, "server", "localhost:3200", "адрес gRPC сервера")
 
-	// клиент создаётся один раз и шарится между командами через замыкание
 	var c *client.Client
 
 	newClient := func() (*client.Client, error) {
@@ -62,6 +65,7 @@ func rootCmd() *cobra.Command {
 	return root
 }
 
+// versionCmd возвращает команду, которая выводит версию и дату сборки клиента.
 func versionCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
@@ -72,6 +76,8 @@ func versionCmd() *cobra.Command {
 	}
 }
 
+// registerCmd создаёт команду регистрации пользователя.
+// После успешной регистрации сохраняет JWT-токен в клиенте.
 func registerCmd(newClient func() (*client.Client, error)) *cobra.Command {
 	var login, password string
 
@@ -106,6 +112,8 @@ func registerCmd(newClient func() (*client.Client, error)) *cobra.Command {
 	return cmd
 }
 
+// loginCmd создаёт команду авторизации пользователя.
+// При успешном входе сохраняет токен в клиенте.
 func loginCmd(newClient func() (*client.Client, error)) *cobra.Command {
 	var login, password string
 
@@ -140,6 +148,8 @@ func loginCmd(newClient func() (*client.Client, error)) *cobra.Command {
 	return cmd
 }
 
+// secretAddCmd создаёт команду добавления нового секрета.
+// Поддерживает передачу данных как через текст, так и через файл (для бинарных данных).
 func secretAddCmd(newClient func() (*client.Client, error)) *cobra.Command {
 	var name, secretType, meta, payloadFile, payloadText string
 
@@ -201,6 +211,7 @@ func secretAddCmd(newClient func() (*client.Client, error)) *cobra.Command {
 	return cmd
 }
 
+// secretListCmd создаёт команду получения списка всех секретов пользователя.
 func secretListCmd(newClient func() (*client.Client, error)) *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",

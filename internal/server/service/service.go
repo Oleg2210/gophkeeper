@@ -47,6 +47,9 @@ func New(storage Storage) *Service {
 	return &Service{storage: storage}
 }
 
+// Register регистрирует нового пользователя.
+// Проверяет, что пользователь с таким логином не существует,
+// хэширует пароль и сохраняет пользователя в хранилище.
 func (s *Service) Register(ctx context.Context, login, password string) (*models.User, error) {
 	existing, err := s.storage.GetUserByLogin(ctx, login)
 	if err != nil && !errors.Is(err, ErrUserNotFound) {
@@ -75,6 +78,9 @@ func (s *Service) Register(ctx context.Context, login, password string) (*models
 	return user, nil
 }
 
+// Authenticate выполняет аутентификацию пользователя по логину и паролю.
+// Возвращает ErrUserNotFound, если пользователь не найден,
+// и ErrInvalidPassword, если пароль неверный.
 func (s *Service) Authenticate(ctx context.Context, login, password string) (*models.User, error) {
 	user, err := s.storage.GetUserByLogin(ctx, login)
 	if err != nil || user == nil {
@@ -88,6 +94,8 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*mo
 	return user, nil
 }
 
+// AddSecret создаёт новый секрет для пользователя.
+// Генерирует ID, устанавливает временные метки и сохраняет в хранилище.
 func (s *Service) AddSecret(ctx context.Context, userID string, secret *models.Secret) (*models.Secret, error) {
 	now := time.Now()
 	secret.ID = uuid.New().String()
@@ -102,10 +110,13 @@ func (s *Service) AddSecret(ctx context.Context, userID string, secret *models.S
 	return secret, nil
 }
 
+// GetSecrets возвращает список всех секретов пользователя.
 func (s *Service) GetSecrets(ctx context.Context, userID string) ([]*models.Secret, error) {
 	return s.storage.GetSecretsByUserID(ctx, userID)
 }
 
+// GetSecret возвращает секрет по ID, проверяя принадлежность пользователю.
+// Возвращает ErrSecretNotFound, если секрет не найден или доступ запрещён.
 func (s *Service) GetSecret(ctx context.Context, id, userID string) (*models.Secret, error) {
 	secret, err := s.storage.GetSecretByID(ctx, id, userID)
 	if err != nil {
@@ -114,6 +125,9 @@ func (s *Service) GetSecret(ctx context.Context, id, userID string) (*models.Sec
 	return secret, nil
 }
 
+// UpdateSecret обновляет существующий секрет пользователя.
+// Проверяет, что секрет принадлежит пользователю.
+// Обновляет UpdatedAt.
 func (s *Service) UpdateSecret(ctx context.Context, secret *models.Secret, userID string) (*models.Secret, error) {
 	existing, err := s.storage.GetSecretByID(ctx, secret.ID, userID)
 	if err != nil || existing == nil {
@@ -130,6 +144,8 @@ func (s *Service) UpdateSecret(ctx context.Context, secret *models.Secret, userI
 	return secret, nil
 }
 
+// DeleteSecret удаляет секрет пользователя по ID.
+// Возвращает ErrSecretNotFound, если секрет не найден или не принадлежит пользователю.
 func (s *Service) DeleteSecret(ctx context.Context, id, userID string) error {
 	existing, err := s.storage.GetSecretByID(ctx, id, userID)
 	if err != nil || existing == nil {

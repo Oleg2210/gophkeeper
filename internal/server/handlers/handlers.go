@@ -12,16 +12,21 @@ import (
 	pb "github.com/Oleg2210/gophkeeper/proto"
 )
 
+// Handler реализует gRPC-сервер GophKeeper.
+// Отвечает за обработку входящих запросов, валидацию и вызов бизнес-логики.
 type Handler struct {
 	pb.UnimplementedGophKeeperServer
 	svc        *service.Service
 	jwtService *JWTService
 }
 
+// New создаёт новый Handler с переданными зависимостями.
 func New(svc *service.Service, jwtService *JWTService) *Handler {
 	return &Handler{svc: svc, jwtService: jwtService}
 }
 
+// Register регистрирует нового пользователя.
+// Валидирует входные данные, вызывает сервис регистрации и возвращает JWT-токен.
 func (h *Handler) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.RegisterResponse, error) {
 	if req.Login == "" || req.Password == "" {
 		return nil, status.Error(codes.InvalidArgument, "login and password are required")
@@ -43,6 +48,8 @@ func (h *Handler) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.Re
 	return &pb.RegisterResponse{Token: token}, nil
 }
 
+// Login выполняет аутентификацию пользователя.
+// При успешной проверке логина и пароля возвращает JWT-токен.
 func (h *Handler) Login(ctx context.Context, req *pb.RegisterRequest) (*pb.RegisterResponse, error) {
 	if req.Login == "" || req.Password == "" {
 		return nil, status.Error(codes.InvalidArgument, "login and password are required")
@@ -68,6 +75,7 @@ func (h *Handler) Login(ctx context.Context, req *pb.RegisterRequest) (*pb.Regis
 	return &pb.RegisterResponse{Token: token}, nil
 }
 
+// AddSecret создаёт новый секрет пользователя.
 func (h *Handler) AddSecret(ctx context.Context, req *pb.AddSecretRequest) (*pb.AddSecretResponse, error) {
 	userID, err := h.validateToken(req.Token)
 	if err != nil {
@@ -91,6 +99,7 @@ func (h *Handler) AddSecret(ctx context.Context, req *pb.AddSecretRequest) (*pb.
 	return &pb.AddSecretResponse{Id: secret.ID}, nil
 }
 
+// GetSecrets возвращает список всех секретов пользователя.
 func (h *Handler) GetSecrets(ctx context.Context, req *pb.GetSecretsRequest) (*pb.GetSecretsResponse, error) {
 	userID, err := h.validateToken(req.Token)
 	if err != nil {
@@ -110,6 +119,8 @@ func (h *Handler) GetSecrets(ctx context.Context, req *pb.GetSecretsRequest) (*p
 	return &pb.GetSecretsResponse{Secrets: pbSecrets}, nil
 }
 
+// validateToken проверяет JWT-токен и возвращает userID.
+// Возвращает ошибку, если токен отсутствует или невалиден.
 func (h *Handler) validateToken(token string) (string, error) {
 	if token == "" {
 		return "", status.Error(codes.Unauthenticated, "token is required")
@@ -123,6 +134,7 @@ func (h *Handler) validateToken(token string) (string, error) {
 	return userID, nil
 }
 
+// modelToProto преобразует модель Secret в protobuf-структуру.
 func modelToProto(s *models.Secret) *pb.Secret {
 	return &pb.Secret{
 		Id:        s.ID,
